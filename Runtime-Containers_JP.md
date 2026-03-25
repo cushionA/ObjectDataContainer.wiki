@@ -31,17 +31,21 @@ pool.Dispose();
 
 ## SpatialHashContainer2D / 3D
 
-空間ハッシュによる効率的な近傍検索。
+空間ハッシュによる効率的な近傍検索。2DはXZ（デフォルト）とXY平面モードに対応。
 
 ```csharp
-var spatial = new SpatialHashContainer2D(cellSize: 10f, capacity: 1000);
+var spatial = new SpatialHashContainer2D<EnemyData>(cellSize: 10f, capacity: 1000);
 
-spatial.Add(obj, position);
-spatial.UpdatePosition(obj, newPosition);
+spatial.Add(obj, data);
+spatial.Update(); // 全要素の現在のTransform.positionで再ハッシュ
 
-// 近傍検索
-var neighbors = spatial.QueryRadius(center, radius);
-var nearby = spatial.QueryCell(cellX, cellY);
+// 半径内の近傍検索
+Span<EnemyData> results = stackalloc EnemyData[64];
+int count = spatial.QueryNeighbors(center, radius, results);
+
+// 距離情報付き
+Span<float> distances = stackalloc float[64];
+count = spatial.QueryNeighbors(center, radius, results, distances);
 
 spatial.Remove(obj);
 spatial.Dispose();
@@ -55,23 +59,33 @@ spatial.Dispose();
 var ring = new RingBufferContainer<DamageRecord>(capacity: 64);
 
 ring.Push(new DamageRecord { damage = 50f });
-var latest = ring.Peek();       // 最新
-var oldest = ring.PeekOldest(); // 最古
-ring.TryPop(out var item);
+var latest = ring.PeekLatest();  // 最新
+var oldest = ring.PeekOldest();  // 最古
+var item = ring[2];              // インデックスアクセス
+
+// 一括コピー
+Span<DamageRecord> dst = stackalloc DamageRecord[64];
+int count = ring.CopyTo(dst);
+
+// ゼロコピーSpan（ラップ境界で分割される場合あり）
+var (first, second) = ring.AsSpans();
 ```
 
 ## CooldownContainer
 
-GameObject単位のクールダウン管理。
+GameObject × キー単位のクールダウン管理。
 
 ```csharp
 var cooldowns = new CooldownContainer(capacity: 100);
 
-cooldowns.StartCooldown(obj, "attack", duration: 1.5f);
-bool ready = cooldowns.IsReady(obj, "attack");
-float remaining = cooldowns.GetRemaining(obj, "attack");
+cooldowns.AddOwner(obj);
+cooldowns.StartCooldown(obj, cooldownKey, duration: 1.5f);
+bool ready = cooldowns.IsCooldownReady(obj, cooldownKey);
+float remaining = cooldowns.GetRemainingTime(obj, cooldownKey);
+float ratio = cooldowns.GetCooldownRatio(obj, cooldownKey); // 0.0~1.0
 
 cooldowns.Update(deltaTime);
+cooldowns.RemoveOwner(obj);
 cooldowns.Dispose();
 ```
 
@@ -84,6 +98,7 @@ var timed = new TimedDataContainer<StatusEffect>(capacity: 100);
 
 timed.Add(obj, effect, duration: 5f);
 timed.Update(deltaTime); // 期限切れを削除
+timed.TryGetValue(obj, out var data);
 timed.Dispose();
 ```
 
@@ -101,15 +116,21 @@ notifyTimed.Dispose();
 
 ## StateMapContainer\<TState\>
 
-GameObject単位のステートマシン。
+GameObject単位のステートマシン。状態変化コールバック対応。
 
 ```csharp
 var states = new StateMapContainer<EnemyState>(capacity: 100);
 
+states.Add(obj);
 states.SetState(obj, EnemyState.Patrol);
 EnemyState current = states.GetState(obj);
-bool changed = states.TryChangeState(obj, EnemyState.Attack);
+states.TryGetState(obj, out EnemyState state);
 
+// 状態変化コールバック登録
+states.RegisterCallback(EnemyState.Attack, (hash, prev, next) => OnEnterAttack());
+states.Update(deltaTime);
+
+states.Remove(obj);
 states.Dispose();
 ```
 
@@ -121,9 +142,13 @@ states.Dispose();
 var groups = new GroupContainer<Team>(capacity: 100);
 
 groups.Add(obj, Team.Red);
-var redTeam = groups.GetGroup(Team.Red); // 赤チーム全員
-groups.ChangeGroup(obj, Team.Blue);
+var redTeam = groups.GetGroupObjects(Team.Red); // 赤チーム全員
+int count = groups.GetGroupCount(Team.Red);
+groups.MoveToGroup(obj, Team.Blue);
 
+groups.ForEachInGroup(Team.Red, hash => ProcessEntity(hash));
+
+groups.Remove(obj);
 groups.Dispose();
 ```
 
@@ -134,22 +159,22 @@ GetComponentのキャッシュ。
 ```csharp
 var cache = new ComponentCache<Rigidbody>(capacity: 100);
 
-cache.Register(obj); // GetComponent<Rigidbody>()をキャッシュ
-Rigidbody rb = cache.Get(obj); // O(1)のキャッシュアクセス
+// 初回呼び出し時にGetComponentして自動キャッシュ
+Rigidbody rb = cache.GetOrCache(obj);
 
+// 手動追加
+cache.Add(obj, customRigidbody);
+
+// キャッシュからのみ取得（GetComponentフォールバックなし）
+Rigidbody cached = cache.GetCached(obj);
+
+cache.CleanupDestroyed(); // 破棄済みGameObjectのエントリを除去
 cache.Dispose();
 ```
----
-
-## 新規コンテナ
-
-以下の11種のコンテナが新たに追加されました。
 
 ---
 
 ## SparseSetContainer\<T\>
-
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/SparseSetContainerExample.cs)**
 
 アクティブなエンティティ部分集合を管理する疎密集合。`Span<T>` による連続メモリイテレーション。
 
@@ -174,12 +199,10 @@ set.Dispose();
 
 ## ThresholdAccumulatorContainer
 
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ThresholdAccumulatorContainerExample.cs)**
-
 エンティティ×キー単位の蓄積器。蓄積値が閾値に達するとトリガー。
 
 ```csharp
-var acc = new ThresholdAccumulatorContainer(ownerCapacity: 64, entryCapacity: 256);
+var acc = new ThresholdAccumulatorContainer(ownerCapacity: 64);
 
 acc.AddOwner(obj);
 acc.Register(obj, keyId: 1, threshold: 100f);
@@ -196,8 +219,6 @@ acc.Dispose();
 
 ## WeightedSamplerContainer\<T\>
 
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/WeightedSamplerContainerExample.cs)**
-
 Walker's Alias法（Voseアルゴリズム）によるO(1)重み付き抽選。ビルド後は不変。
 
 ```csharp
@@ -212,15 +233,13 @@ var sampler = WeightedSamplerContainer<LootItem>.Build(items, weights, seed: 42)
 
 LootItem drop = sampler.Sample();           // O(1)
 
-Span<LootItem> picks = stackalloc LootItem[2];
+var picks = new LootItem[2];
 int count = sampler.SampleDistinct(picks, 2);
 
 sampler.Dispose();
 ```
 
 ## BitFlagTableContainer
-
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/BitFlagTableContainerExample.cs)**
 
 ハッシュキー × `ulong` ビットフラグテーブル。パーミッション、ステータスフラグ等に。
 
@@ -247,8 +266,6 @@ flags.Dispose();
 
 ## FixedSlotContainer\<T\>
 
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FixedSlotContainerExample.cs)**
-
 エンティティ毎に固定N個のスロットとカーソル。スキルスロットや装備欄に最適。
 
 ```csharp
@@ -265,6 +282,7 @@ s.Id = 30;
 
 slots.RotateCursor(obj);
 var current = slots.GetAtCursor(obj);
+ref var cursorRef = ref slots.GetAtCursorRef(obj);
 slots.SwapSlots(obj, 0, 1);
 
 Span<SkillData> allSlots = slots.GetSlots(obj);
@@ -274,8 +292,6 @@ slots.Dispose();
 ```
 
 ## FactionRelationContainer
-
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FactionRelationContainerExample.cs)**
 
 勢力間の関係行列（最大8勢力）。一時的な関係オーバーライドと自動復元に対応。
 
@@ -288,6 +304,7 @@ int elf   = factions.RegisterFaction();
 
 factions.Set(human, orc, Relation.Hostile);
 factions.Set(human, elf, Relation.Allied);
+factions.SetOneWay(orc, elf, Relation.Hostile); // 非対称
 
 Relation r = factions.Get(human, orc); // Hostile
 
@@ -301,8 +318,6 @@ factions.Dispose();
 ```
 
 ## HitDeduplicationContainer
-
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/HitDeduplicationContainerExample.cs)**
 
 イベント×ターゲットのヒット重複排除。貫通（pierce）対応。
 
@@ -322,8 +337,6 @@ dedup.Dispose();
 ```
 
 ## FlagComboLookupContainer\<TEffect\>
-
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FlagComboLookupContainerExample.cs)**
 
 フラグ組み合わせ(`ulong`) → エフェクト検索テーブル。ビルド後は不変。組み合わせのビットが全て含まれていればマッチ。
 
@@ -348,8 +361,6 @@ lookup.Dispose();
 
 ## ScoredCandidateBuffer\<T\>
 
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ScoredCandidateBufferExample.cs)**
-
 オーナー単位のスコア付き候補バッファ。候補をスコア付きで登録し、ベストまたはTop-Kを取得。
 
 ```csharp
@@ -373,8 +384,6 @@ buffer.Dispose();
 
 ## MultiPartySequenceContainer\<TState\>
 
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/MultiPartySequenceContainerExample.cs)**
-
 複数参加者によるステップシーケンス管理。ステップ毎の時間ウィンドウ付き。協力コンボ、QTEチェーン、マルチプレイヤーパズル等に。
 
 ```csharp
@@ -396,8 +405,6 @@ sequences.Dispose();
 ```
 
 ## StackableEffectContainer\<TEffect\>
-
-> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/StackableEffectContainerExample.cs)**
 
 エンティティ毎のスタック可能な時限エフェクト。Tickインターバルと期限切れ/Tickコールバック対応。
 
@@ -421,8 +428,10 @@ int count = effects.GetActiveEffects(obj, buf);
 int activeCount = effects.GetActiveCount(obj);
 
 effects.TickAll(deltaTime,
-    onTick: (hash, key, data, stacks) => ApplyDamage(hash, data.Dps * stacks),
-    onExpire: (hash, key, data) => RemoveVisualEffect(hash, key));
+    onTick: (int hash, int key, in PoisonData data, int stacks) =>
+        ApplyDamage(hash, data.Dps * stacks),
+    onExpire: (int hash, int key, in PoisonData data) =>
+        RemoveVisualEffect(hash, key));
 
 effects.Remove(obj, effectKey: 1);
 effects.RemoveOwner(obj);

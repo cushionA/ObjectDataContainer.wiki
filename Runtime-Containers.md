@@ -31,17 +31,21 @@ pool.Dispose();
 
 ## SpatialHashContainer2D / 3D
 
-Spatial hashing for efficient neighbor queries.
+Spatial hashing for efficient neighbor queries. 2D supports XZ (default) and XY plane modes.
 
 ```csharp
-var spatial = new SpatialHashContainer2D(cellSize: 10f, capacity: 1000);
+var spatial = new SpatialHashContainer2D<EnemyData>(cellSize: 10f, capacity: 1000);
 
-spatial.Add(obj, position);
-spatial.UpdatePosition(obj, newPosition);
+spatial.Add(obj, data);
+spatial.Update(); // Re-hashes all elements by current Transform.position
 
-// Query neighbors
-var neighbors = spatial.QueryRadius(center, radius);
-var nearby = spatial.QueryCell(cellX, cellY);
+// Query neighbors within radius
+Span<EnemyData> results = stackalloc EnemyData[64];
+int count = spatial.QueryNeighbors(center, radius, results);
+
+// With distance information
+Span<float> distances = stackalloc float[64];
+count = spatial.QueryNeighbors(center, radius, results, distances);
 
 spatial.Remove(obj);
 spatial.Dispose();
@@ -55,23 +59,33 @@ Fixed-size circular buffer. Oldest elements are overwritten when full.
 var ring = new RingBufferContainer<DamageRecord>(capacity: 64);
 
 ring.Push(new DamageRecord { damage = 50f });
-var latest = ring.Peek();       // Most recent
-var oldest = ring.PeekOldest(); // Oldest
-ring.TryPop(out var item);
+var latest = ring.PeekLatest();  // Most recent
+var oldest = ring.PeekOldest();  // Oldest
+var item = ring[2];              // Index access
+
+// Bulk copy
+Span<DamageRecord> dst = stackalloc DamageRecord[64];
+int count = ring.CopyTo(dst);
+
+// Zero-copy spans (may be split at wrap boundary)
+var (first, second) = ring.AsSpans();
 ```
 
 ## CooldownContainer
 
-Per-GameObject cooldown management.
+Per-GameObject, per-key cooldown management.
 
 ```csharp
 var cooldowns = new CooldownContainer(capacity: 100);
 
-cooldowns.StartCooldown(obj, "attack", duration: 1.5f);
-bool ready = cooldowns.IsReady(obj, "attack");
-float remaining = cooldowns.GetRemaining(obj, "attack");
+cooldowns.AddOwner(obj);
+cooldowns.StartCooldown(obj, cooldownKey, duration: 1.5f);
+bool ready = cooldowns.IsCooldownReady(obj, cooldownKey);
+float remaining = cooldowns.GetRemainingTime(obj, cooldownKey);
+float ratio = cooldowns.GetCooldownRatio(obj, cooldownKey); // 0.0~1.0
 
 cooldowns.Update(deltaTime);
+cooldowns.RemoveOwner(obj);
 cooldowns.Dispose();
 ```
 
@@ -84,6 +98,7 @@ var timed = new TimedDataContainer<StatusEffect>(capacity: 100);
 
 timed.Add(obj, effect, duration: 5f);
 timed.Update(deltaTime); // Removes expired
+timed.TryGetValue(obj, out var data);
 timed.Dispose();
 ```
 
@@ -101,15 +116,21 @@ notifyTimed.Dispose();
 
 ## StateMapContainer\<TState\>
 
-Per-GameObject state machine.
+Per-GameObject state machine with change callbacks.
 
 ```csharp
 var states = new StateMapContainer<EnemyState>(capacity: 100);
 
+states.Add(obj);
 states.SetState(obj, EnemyState.Patrol);
 EnemyState current = states.GetState(obj);
-bool changed = states.TryChangeState(obj, EnemyState.Attack);
+states.TryGetState(obj, out EnemyState state);
 
+// Register state change callbacks
+states.RegisterCallback(EnemyState.Attack, (hash, prev, next) => OnEnterAttack());
+states.Update(deltaTime);
+
+states.Remove(obj);
 states.Dispose();
 ```
 
@@ -121,9 +142,13 @@ Manage GameObjects by group.
 var groups = new GroupContainer<Team>(capacity: 100);
 
 groups.Add(obj, Team.Red);
-var redTeam = groups.GetGroup(Team.Red); // All red team objects
-groups.ChangeGroup(obj, Team.Blue);
+var redTeam = groups.GetGroupObjects(Team.Red); // All red team objects
+int count = groups.GetGroupCount(Team.Red);
+groups.MoveToGroup(obj, Team.Blue);
 
+groups.ForEachInGroup(Team.Red, hash => ProcessEntity(hash));
+
+groups.Remove(obj);
 groups.Dispose();
 ```
 
@@ -134,22 +159,22 @@ Cached GetComponent lookups.
 ```csharp
 var cache = new ComponentCache<Rigidbody>(capacity: 100);
 
-cache.Register(obj); // Caches GetComponent<Rigidbody>()
-Rigidbody rb = cache.Get(obj); // O(1) cached access
+// Auto-caches via GetComponent on first call
+Rigidbody rb = cache.GetOrCache(obj);
 
+// Manual add
+cache.Add(obj, customRigidbody);
+
+// Get from cache only (no GetComponent fallback)
+Rigidbody cached = cache.GetCached(obj);
+
+cache.CleanupDestroyed(); // Remove entries for destroyed GameObjects
 cache.Dispose();
 ```
----
-
-## New Containers
-
-The following 11 containers were added to cover additional game development patterns.
 
 ---
 
 ## SparseSetContainer\<T\>
-
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/SparseSetContainerExample.cs)**
 
 A sparse-to-dense set for managing active subsets of entities. Provides contiguous memory iteration via `Span<T>`.
 
@@ -174,12 +199,10 @@ set.Dispose();
 
 ## ThresholdAccumulatorContainer
 
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ThresholdAccumulatorContainerExample.cs)**
-
 Per-entity accumulator with threshold detection. Fires when accumulated value reaches a configurable threshold.
 
 ```csharp
-var acc = new ThresholdAccumulatorContainer(ownerCapacity: 64, entryCapacity: 256);
+var acc = new ThresholdAccumulatorContainer(ownerCapacity: 64);
 
 acc.AddOwner(obj);
 acc.Register(obj, keyId: 1, threshold: 100f);
@@ -196,8 +219,6 @@ acc.Dispose();
 
 ## WeightedSamplerContainer\<T\>
 
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/WeightedSamplerContainerExample.cs)**
-
 O(1) weighted random sampling using Walker's Alias Method (Vose's algorithm). Built once, immutable after construction.
 
 ```csharp
@@ -212,15 +233,13 @@ var sampler = WeightedSamplerContainer<LootItem>.Build(items, weights, seed: 42)
 
 LootItem drop = sampler.Sample();           // O(1)
 
-Span<LootItem> picks = stackalloc LootItem[2];
+var picks = new LootItem[2];
 int count = sampler.SampleDistinct(picks, 2);
 
 sampler.Dispose();
 ```
 
 ## BitFlagTableContainer
-
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/BitFlagTableContainerExample.cs)**
 
 Hash-keyed table of `ulong` bitflags. Useful for permission systems, status flags, or any bitmask-per-entity pattern.
 
@@ -247,8 +266,6 @@ flags.Dispose();
 
 ## FixedSlotContainer\<T\>
 
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FixedSlotContainerExample.cs)**
-
 Fixed N slots per entity with a rotating cursor. Ideal for skill slots, equipment, or inventory systems.
 
 ```csharp
@@ -265,6 +282,7 @@ s.Id = 30;
 
 slots.RotateCursor(obj);
 var current = slots.GetAtCursor(obj);
+ref var cursorRef = ref slots.GetAtCursorRef(obj);
 slots.SwapSlots(obj, 0, 1);
 
 Span<SkillData> allSlots = slots.GetSlots(obj);
@@ -274,8 +292,6 @@ slots.Dispose();
 ```
 
 ## FactionRelationContainer
-
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FactionRelationContainerExample.cs)**
 
 Faction-to-faction relation matrix (max 8 factions). Supports temporary relation overrides with auto-revert.
 
@@ -288,6 +304,7 @@ int elf   = factions.RegisterFaction();
 
 factions.Set(human, orc, Relation.Hostile);
 factions.Set(human, elf, Relation.Allied);
+factions.SetOneWay(orc, elf, Relation.Hostile); // Asymmetric
 
 Relation r = factions.Get(human, orc); // Hostile
 
@@ -301,8 +318,6 @@ factions.Dispose();
 ```
 
 ## HitDeduplicationContainer
-
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/HitDeduplicationContainerExample.cs)**
 
 Prevents duplicate hit registration per event x target pair. Supports pierce (penetration count).
 
@@ -322,8 +337,6 @@ dedup.Dispose();
 ```
 
 ## FlagComboLookupContainer\<TEffect\>
-
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FlagComboLookupContainerExample.cs)**
 
 Lookup table mapping flag combinations (`ulong`) to effects. Built once, immutable. Matches when all combo bits are present.
 
@@ -348,8 +361,6 @@ lookup.Dispose();
 
 ## ScoredCandidateBuffer\<T\>
 
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ScoredCandidateBufferExample.cs)**
-
 Per-owner candidate evaluation buffer. Submit candidates with scores, retrieve the best or top-K.
 
 ```csharp
@@ -373,8 +384,6 @@ buffer.Dispose();
 
 ## MultiPartySequenceContainer\<TState\>
 
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/MultiPartySequenceContainerExample.cs)**
-
 Manages multi-participant step sequences with per-step time windows. Used for co-op combos, QTE chains, or multi-player puzzles.
 
 ```csharp
@@ -396,8 +405,6 @@ sequences.Dispose();
 ```
 
 ## StackableEffectContainer\<TEffect\>
-
-> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/StackableEffectContainerExample.cs)**
 
 Per-entity stackable timed effects with tick intervals. Supports expire and tick callbacks.
 
@@ -421,8 +428,10 @@ int count = effects.GetActiveEffects(obj, buf);
 int activeCount = effects.GetActiveCount(obj);
 
 effects.TickAll(deltaTime,
-    onTick: (hash, key, data, stacks) => ApplyDamage(hash, data.Dps * stacks),
-    onExpire: (hash, key, data) => RemoveVisualEffect(hash, key));
+    onTick: (int hash, int key, in PoisonData data, int stacks) =>
+        ApplyDamage(hash, data.Dps * stacks),
+    onExpire: (int hash, int key, in PoisonData data) =>
+        RemoveVisualEffect(hash, key));
 
 effects.Remove(obj, effectKey: 1);
 effects.RemoveOwner(obj);
