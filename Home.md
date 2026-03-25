@@ -18,4 +18,4 @@ Zabuton Container Pack provides two categories of tools:
 
 1. **Source Generator** — Automatically generates high-performance, zero-allocation containers from `[ContainerSetting]` attribute. Uses SoA (Structure of Arrays) memory layout with `UnsafeList<T>` for cache-friendly sequential access.
 
-2. **Runtime Containers** — 10 ready-to-use containers for common game development patterns: spatial hashing, priority pools, cooldown tracking, timed data, state machines, and more.
+2. **Runtime Containers** — 21 ready-to-use containers for common game development patterns: spatial hashing, priority pools, cooldown tracking, timed data, state machines, sparse sets, weighted sampling, hit deduplication, stackable effects, and more.
