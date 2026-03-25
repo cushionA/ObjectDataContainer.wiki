@@ -149,6 +149,8 @@ The following 11 containers were added to cover additional game development patt
 
 ## SparseSetContainer\<T\>
 
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/SparseSetContainerExample.cs)**
+
 A sparse-to-dense set for managing active subsets of entities. Provides contiguous memory iteration via `Span<T>`.
 
 ```csharp
@@ -172,6 +174,8 @@ set.Dispose();
 
 ## ThresholdAccumulatorContainer
 
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ThresholdAccumulatorContainerExample.cs)**
+
 Per-entity accumulator with threshold detection. Fires when accumulated value reaches a configurable threshold.
 
 ```csharp
@@ -191,6 +195,8 @@ acc.Dispose();
 ```
 
 ## WeightedSamplerContainer\<T\>
+
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/WeightedSamplerContainerExample.cs)**
 
 O(1) weighted random sampling using Walker's Alias Method (Vose's algorithm). Built once, immutable after construction.
 
@@ -213,6 +219,8 @@ sampler.Dispose();
 ```
 
 ## BitFlagTableContainer
+
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/BitFlagTableContainerExample.cs)**
 
 Hash-keyed table of `ulong` bitflags. Useful for permission systems, status flags, or any bitmask-per-entity pattern.
 
@@ -238,6 +246,8 @@ flags.Dispose();
 ```
 
 ## FixedSlotContainer\<T\>
+
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FixedSlotContainerExample.cs)**
 
 Fixed N slots per entity with a rotating cursor. Ideal for skill slots, equipment, or inventory systems.
 
@@ -265,6 +275,8 @@ slots.Dispose();
 
 ## FactionRelationContainer
 
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FactionRelationContainerExample.cs)**
+
 Faction-to-faction relation matrix (max 8 factions). Supports temporary relation overrides with auto-revert.
 
 ```csharp
@@ -290,6 +302,8 @@ factions.Dispose();
 
 ## HitDeduplicationContainer
 
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/HitDeduplicationContainerExample.cs)**
+
 Prevents duplicate hit registration per event x target pair. Supports pierce (penetration count).
 
 ```csharp
@@ -308,6 +322,8 @@ dedup.Dispose();
 ```
 
 ## FlagComboLookupContainer\<TEffect\>
+
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FlagComboLookupContainerExample.cs)**
 
 Lookup table mapping flag combinations (`ulong`) to effects. Built once, immutable. Matches when all combo bits are present.
 
@@ -332,6 +348,8 @@ lookup.Dispose();
 
 ## ScoredCandidateBuffer\<T\>
 
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ScoredCandidateBufferExample.cs)**
+
 Per-owner candidate evaluation buffer. Submit candidates with scores, retrieve the best or top-K.
 
 ```csharp
@@ -355,6 +373,8 @@ buffer.Dispose();
 
 ## MultiPartySequenceContainer\<TState\>
 
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/MultiPartySequenceContainerExample.cs)**
+
 Manages multi-participant step sequences with per-step time windows. Used for co-op combos, QTE chains, or multi-player puzzles.
 
 ```csharp
@@ -376,6 +396,8 @@ sequences.Dispose();
 ```
 
 ## StackableEffectContainer\<TEffect\>
+
+> **[Example Code](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/StackableEffectContainerExample.cs)**
 
 Per-entity stackable timed effects with tick intervals. Supports expire and tick callbacks.
 

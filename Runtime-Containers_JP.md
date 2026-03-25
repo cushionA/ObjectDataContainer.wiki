@@ -149,6 +149,8 @@ cache.Dispose();
 
 ## SparseSetContainer\<T\>
 
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/SparseSetContainerExample.cs)**
+
 アクティブなエンティティ部分集合を管理する疎密集合。`Span<T>` による連続メモリイテレーション。
 
 ```csharp
@@ -172,6 +174,8 @@ set.Dispose();
 
 ## ThresholdAccumulatorContainer
 
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ThresholdAccumulatorContainerExample.cs)**
+
 エンティティ×キー単位の蓄積器。蓄積値が閾値に達するとトリガー。
 
 ```csharp
@@ -191,6 +195,8 @@ acc.Dispose();
 ```
 
 ## WeightedSamplerContainer\<T\>
+
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/WeightedSamplerContainerExample.cs)**
 
 Walker's Alias法（Voseアルゴリズム）によるO(1)重み付き抽選。ビルド後は不変。
 
@@ -213,6 +219,8 @@ sampler.Dispose();
 ```
 
 ## BitFlagTableContainer
+
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/BitFlagTableContainerExample.cs)**
 
 ハッシュキー × `ulong` ビットフラグテーブル。パーミッション、ステータスフラグ等に。
 
@@ -238,6 +246,8 @@ flags.Dispose();
 ```
 
 ## FixedSlotContainer\<T\>
+
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FixedSlotContainerExample.cs)**
 
 エンティティ毎に固定N個のスロットとカーソル。スキルスロットや装備欄に最適。
 
@@ -265,6 +275,8 @@ slots.Dispose();
 
 ## FactionRelationContainer
 
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FactionRelationContainerExample.cs)**
+
 勢力間の関係行列（最大8勢力）。一時的な関係オーバーライドと自動復元に対応。
 
 ```csharp
@@ -290,6 +302,8 @@ factions.Dispose();
 
 ## HitDeduplicationContainer
 
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/HitDeduplicationContainerExample.cs)**
+
 イベント×ターゲットのヒット重複排除。貫通（pierce）対応。
 
 ```csharp
@@ -308,6 +322,8 @@ dedup.Dispose();
 ```
 
 ## FlagComboLookupContainer\<TEffect\>
+
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/FlagComboLookupContainerExample.cs)**
 
 フラグ組み合わせ(`ulong`) → エフェクト検索テーブル。ビルド後は不変。組み合わせのビットが全て含まれていればマッチ。
 
@@ -332,6 +348,8 @@ lookup.Dispose();
 
 ## ScoredCandidateBuffer\<T\>
 
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/ScoredCandidateBufferExample.cs)**
+
 オーナー単位のスコア付き候補バッファ。候補をスコア付きで登録し、ベストまたはTop-Kを取得。
 
 ```csharp
@@ -355,6 +373,8 @@ buffer.Dispose();
 
 ## MultiPartySequenceContainer\<TState\>
 
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/MultiPartySequenceContainerExample.cs)**
+
 複数参加者によるステップシーケンス管理。ステップ毎の時間ウィンドウ付き。協力コンボ、QTEチェーン、マルチプレイヤーパズル等に。
 
 ```csharp
@@ -376,6 +396,8 @@ sequences.Dispose();
 ```
 
 ## StackableEffectContainer\<TEffect\>
+
+> **[使用例コード](https://github.com/cushionA/ObjectDataContainer/blob/feature/container-examples/Assets/Script/ObjectDataContainer/Examples/StackableEffectContainerExample.cs)**
 
 エンティティ毎のスタック可能な時限エフェクト。Tickインターバルと期限切れ/Tickコールバック対応。
 
